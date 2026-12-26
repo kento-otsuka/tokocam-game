@@ -25,7 +25,7 @@ export function story(A){const{P,view,talk,band,cast,scene,toast,blip,store}=A,W
   const stand=(X,Y,yaw)=>{const[x,z]=W(X,Y);[P.x,P.z,P.y]=A.free(x,z)||[x,z,A.floorAt(x,z,99)];P.sp=0;P.bike=false;A.bikeOff();if(yaw!=null){view.yaw=yaw;P.h=yaw+Math.PI}cast.trail.length=0};
   // a companion steps out of nothing only behind the player's back
   const beside=(id,d=2.2,a=.6)=>{const c=cast.get(id);for(const k of[a,-a,a*2,-a*2,Math.PI,0]){const x=P.x+Math.sin(P.h+k)*d,z=P.z+Math.cos(P.h+k)*d;if(!A.hit(x,z,P.y)){c.put(x,z,Math.atan2(P.x-x,P.z-z),A.floorAt(x,z,P.y+.5));c.fix=false;c.look=P;return c}}return c.put(P.x+1,P.z+1,0)};
-  const card=async(a,b)=>{const c=$('card');c.textContent='';const x=document.createElement('small'),y=document.createElement('b');x.textContent=a;y.textContent=b;c.append(x,y);c.classList.add('on');A.lock=true;await sec(2.3);c.classList.remove('on');A.lock=false;await sec(.35)};
+  const card=async(a,b)=>{const c=$('card');c.textContent='';const x=document.createElement('small'),y=document.createElement('b');x.textContent=a;y.textContent=b;c.append(x,y);c.classList.add('on');document.body.classList.add('crd');A.lock=true;await sec(2.3);c.classList.remove('on');document.body.classList.remove('crd');A.lock=false;await sec(.35)};
   const fade=async f=>{$('fade').classList.add('on');A.lock=true;await sec(.55);f();await sec(.3);$('fade').classList.remove('on');A.lock=false};
   const catchN=(ok,n,text)=>{let c=0;goal(text);sub(`0 / ${n}`);return new Promise(r=>{S.onGot=e=>{if(!ok(e))return;c++;sub(`${c} / ${n}`);if(c>=n){S.onGot=null;until(()=>true).then(()=>r(e))}else S.each?.(c,e)}})};
   const cicada=k=>['abura','min','nii','tsuku','higu','enma'].includes(k.id);
@@ -130,7 +130,7 @@ export function story(A){const{P,view,talk,band,cast,scene,toast,blip,store}=A,W
 
   // ---- running a chapter
   S.play=async i=>{S.stop();const my=++run;S.on=true;S.chapter=i;cur=i;bikeOK=i!=1;store.set('cur',i);await C[i]();if(my!=run)return;if(i<6)S.next?.(i+1)};
-  S.stop=()=>{run++;wait=[];S.on=false;S.onGot=S.each=null;S.meter=null;S.alarm=0;S.dots.length=0;for(const o of[...items])drop(o);if(S.extra){scene.remove(S.extra);S.extra=null}mark.visible=false;S.goal=null;say2('');talk.stop();cast.clear();for(const k in cast.all)cast.all[k].name=cast.INFO[k][0];A.unpin();A.lock=false;A.focus(null);$('card').classList.remove('on');$('fade').classList.remove('on')};
+  S.stop=()=>{run++;$('card').classList.remove('on');document.body.classList.remove('crd');wait=[];S.on=false;S.onGot=S.each=null;S.meter=null;S.alarm=0;S.dots.length=0;for(const o of[...items])drop(o);if(S.extra){scene.remove(S.extra);S.extra=null}mark.visible=false;S.goal=null;say2('');talk.stop();cast.clear();for(const k in cast.all)cast.all[k].name=cast.INFO[k][0];A.unpin();A.lock=false;A.focus(null);$('card').classList.remove('on');$('fade').classList.remove('on')};
   const ear=$('ear'),ec=ear.getContext('2d');
   S.tick=dt=>{const l=wait;wait=[];for(const w of l){if(w.f(dt))w.r();else wait.push(w)}
     const t=A.time();if(mark.visible){const d=Math.hypot(P.x-mark.position.x,P.z-mark.position.z);bm.opacity=Math.min(.85,Math.max(0,(d-2)/14))*(.8+.2*Math.sin(t*3));ring.scale.setScalar(1+.08*Math.sin(t*4))}
