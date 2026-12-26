@@ -1,0 +1,16 @@
+<!DOCTYPE html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script>try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}</script><title>音テスト</title>
+<style>body{margin:0;padding:18px 16px 40px;font:700 16px/1.5 "Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif;background:#fff4d8;color:#16211d}h1{font-size:24px;margin:0 0 4px}p{margin:0 0 14px;font-size:14px}button{display:block;width:100%;margin:0 0 6px;padding:16px;border:4px solid #16211d;border-radius:14px;background:#ffcf2e;font:800 19px/1.2 inherit;font-family:inherit;color:#16211d;text-align:left}button.on{background:#fff}small{display:block;margin:0 0 14px;padding-left:6px;font-size:13px;min-height:19px}audio{width:100%;margin:2px 0 6px}pre{font:12px/1.5 Menlo,monospace;white-space:pre-wrap;background:#fff;border-radius:10px;padding:10px;margin:14px 0 0}</style>
+<h1>音テスト</h1><p>1から順に押して、聞こえた番号を教えてください。最後にこの画面のスクショもあると助かります。</p>
+<audio id="p" controls playsinline src="m-march.mp3"></audio><small>0　上の再生ボタン（iPhoneそのものの再生）</small>
+<button id="b1">1　校歌</button><small></small><button id="b2">2　効果音（ピンポン）</button><small></small><button id="b3">3　校歌＋効果音</button><small></small><button id="b4">4　前の方法の音</button><small></small>
+<pre id="i"></pre>
+<script>
+const $=i=>document.getElementById(i),say=(b,t)=>{$(b).classList.add('on');$(b).nextElementSibling.textContent=t},log=[];
+const wav=()=>{const R=32000,n=R*.9|0,b=new DataView(new ArrayBuffer(44+n*2)),s=(o,t)=>[...t].forEach((c,i)=>b.setUint8(o+i,c.charCodeAt(0)));s(0,'RIFF');b.setUint32(4,36+n*2,true);s(8,'WAVEfmt ');b.setUint32(16,16,true);b.setUint16(20,1,true);b.setUint16(22,1,true);b.setUint32(24,R,true);b.setUint32(28,R*2,true);b.setUint16(32,2,true);b.setUint16(34,16,true);s(36,'data');b.setUint32(40,n*2,true);for(let i=0;i<n;i++){const t=i/R,u=t<.35?t:t-.35,f=t<.35?1046:784;b.setInt16(44+i*2,Math.sin(6.2832*f*t)*Math.exp(-u*5)*24000,true)}return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))};
+const m=new Audio(),e=new Audio(wav());m.loop=true;for(const[k,a]of[['校歌',m],['効果音',e],['0番',$('p')]])for(const n of['playing','pause','error','stalled'])a.addEventListener(n,()=>{log.push(k+':'+n);if(log.length>9)log.shift()});
+const go=(b,a)=>a.play().then(()=>{setTimeout(()=>say(b,'再生中　'+a.currentTime.toFixed(1)+'秒'),900)}).catch(x=>say(b,'だめ：'+x.name));
+const M=()=>{if(!m.src)m.src='m-march.mp3'};
+$('b1').onclick=()=>{M();if(!m.paused){m.pause();say('b1','止めました');return}go('b1',m)};$('b2').onclick=()=>{e.currentTime=0;go('b2',e)};$('b3').onclick=()=>{M();go('b3',m);e.currentTime=0;e.play()};
+let c;$('b4').onclick=()=>{try{c=c||new(window.AudioContext||webkitAudioContext);c.resume();const o=c.createOscillator(),g=c.createGain();o.frequency.value=660;g.gain.value=.3;o.connect(g).connect(c.destination);o.start();o.stop(c.currentTime+.8);setTimeout(()=>say('b4',c.state+' '+c.currentTime.toFixed(1)),900)}catch(x){say('b4','だめ：'+x.name)}};
+setInterval(()=>{$('i').textContent='iOS '+(/OS (\d+[_\d]*)/.exec(navigator.userAgent)||[])[1]+'　session '+(navigator.audioSession?navigator.audioSession.type+'/'+navigator.audioSession.state:'-')+'\n校歌 '+(m.paused?'停止':'再生')+' '+m.currentTime.toFixed(1)+'　音量'+m.volume+'\n前の方法 '+(c?c.state:'-')+'\n'+log.join(' → ')},500);
+</script></html>

@@ -1,0 +1,17 @@
+// Two phones find each other through PeerJS and then talk directly (WebRTC).
+// It offers the same few calls as the room in tnet.js: join(name) -> presence, onPeers, leave.
+const SRC='https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js',fail=c=>Object.assign(new Error(c),{code:c});
+let lib;const load=()=>lib??=new Promise((ok,no)=>{if(window.Peer)return ok(window.Peer);const s=document.createElement('script');s.src=SRC;s.onload=()=>window.Peer?ok(window.Peer):no(fail('net'));s.onerror=()=>{lib=null;s.remove();no(fail('net'))};document.head.append(s)});
+// the word itself is never sent to the meeting server, only a fingerprint of it
+async function mark(n){const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('tokocam-tennis/1/'+n));return 'tokocam-'+[...new Uint8Array(d)].slice(0,14).map(b=>b.toString(16).padStart(2,'0')).join('')}
+const open=(Peer,id)=>new Promise((ok,no)=>{const p=id?new Peer(id,window.__peer||{}):new Peer(window.__peer||{}),t=setTimeout(()=>{p.destroy();no(fail('net'))},12000);p.on('open',()=>{clearTimeout(t);ok(p)});p.on('error',e=>{if(p.open)return;clearTimeout(t);p.destroy();no(fail(e.type=='unavailable-id'?'taken':e.type=='browser-incompatible'?'none':'net'))})});
+export const peerRoom={async join(name){const Peer=await load(),id=await mark(name);let me,host=true;try{me=await open(Peer,id)}catch(e){if(e.code!='taken')throw e;host=false;me=await open(Peer)}
+  const my=me.id,all=new Map,subs=new Set;let link=null,st={},over=false,busy=false,timer=0;const tell=()=>{const peers=[...all].map(([k,v])=>({peer:k,kind:'viewer',sameTab:k==my,presence:v}));for(const f of subs)f({peers})};
+  const say=m=>{if(link?.open&&(link.dataChannel?.bufferedAmount||0)<20000)try{link.send(m)}catch{}};
+  const lost=c=>{if(link!=c)return;all.delete(c.peer);link=null;tell();if(!host&&!over)retry()};
+  const take=c=>{link=c;c.on('data',m=>{if(over||link!=c||!m||typeof m!='object')return;if(m.full){busy=true;all.set('full-a',{v:1,born:1,n:''});all.set('full-b',{v:1,born:2,n:''});tell();return}const old=all.get(c.peer);if(old&&typeof m.t=='number'&&m.t<old.t)return;all.set(c.peer,m);tell()});c.on('open',()=>say(st));c.on('close',()=>lost(c));c.on('error',()=>lost(c))};
+  let tries=0;const dial=()=>{if(over||busy)return;const c=me.connect(id,{reliable:false,serialization:'json'});take(c);setTimeout(()=>{if(!c.open&&link==c&&!over){try{c.close()}catch{}link=null;retry()}},9000)},retry=()=>{if(over||busy||timer||tries++>40)return;timer=setTimeout(()=>{timer=0;if(!link)dial()},Math.min(4000,900+tries*250))};
+  me.on('connection',c=>{if(!host){c.close();return}if(link&&(link.open||!link.dead_)&&link.peer!=c.peer&&all.has(link.peer)&&performance.now()-(link.at_||0)<6000){c.on('open',()=>{try{c.send({full:1})}catch{}setTimeout(()=>c.close(),600)});return}const o=link;take(c);c.at_=performance.now();c.on('data',()=>{c.at_=performance.now()});if(o){all.delete(o.peer);try{o.close()}catch{}}});
+  me.on('error',e=>{if(e.type=='peer-unavailable'&&link&&!link.open){link=null;retry()}});me.on('disconnected',()=>{if(!over&&!me.destroyed)setTimeout(()=>{try{!over&&me.disconnected&&!me.destroyed&&me.reconnect()}catch{}},1500)});
+  if(!host)dial();
+  return{async presence(o){if(over)return;st={...st,...o};all.set(my,st);say(st);tell()},onPeers(f){subs.add(f);queueMicrotask(tell);return()=>subs.delete(f)},async leave(){over=true;clearTimeout(timer);subs.clear();try{link?.close()}catch{}setTimeout(()=>me.destroy(),150)}}}};
